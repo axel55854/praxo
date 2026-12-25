@@ -29,7 +29,7 @@
 <div class="w sec" style="padding-top:22px"><div class="row"><input id="q" type="search" placeholder="Chercher une sortie" aria-label="Chercher une sortie" style="flex:1 1 180px;width:auto"><select id="flt" aria-label="Sport" style="width:auto"></select><button class="b go" id="imp"></button><button class="b" id="man"></button></div><input id="files" type="file" accept=".gpx,.tcx,.fit,.zip,.gz" multiple hidden><p id="prog" role="status" class="soft"></p><div id="list"></div></div></section>
 
 <section id="v-depart" hidden><div class="band"><div class="w" style="padding-bottom:34px"><h1>Courir</h1><p id="gps" class="soft" style="margin-top:10px;max-width:60ch" role="status"></p><div class="row" id="gorow" style="margin-top:20px"></div></div></div>
-<div class="w sec"><div class="duo"><div class="stack"><h2>Que veux-tu faire ?</h2><div class="seg" id="kinds"></div><div id="kbox"></div><div id="pre"></div><p style="margin-top:12px"><a class="b" href="#mesure">Peu de temps, ou il pleut ?</a></p></div>
+<div class="w sec"><div class="duo"><div class="stack"><h2>Que veux-tu faire ?</h2><div class="seg" id="kinds"></div><div id="kbox"></div><div id="trc"></div><div id="pre"></div><p style="margin-top:12px"><a class="b" href="#mesure">Peu de temps, ou il pleut ?</a></p></div>
 <div class="stack" id="opts"><h2>Avant de partir</h2><div class="lab"><label for="rsport">Sport</label><select id="rsport"></select></div><div class="lab"><label for="rroute">Suivre un parcours</label><select id="rroute"></select></div><div id="chatb"></div><div id="sws"></div></div></div></div></section>
 
 <section id="v-carte" hidden><div class="band"><div class="w" style="padding-bottom:24px"><h1>Parcours</h1><p class="soft" id="mnote" style="margin-top:10px;max-width:62ch"></p></div></div>
@@ -56,6 +56,7 @@
 <div id="live" hidden role="dialog" aria-label="Séance en direct"><div class="in">
 <div class="row" style="justify-content:space-between"><span class="badge" id="lbadge"></span><span id="lgps" class="s14"></span><button class="b on" id="lquit" style="min-height:44px"></button></div>
 <div id="lstep"><h2></h2><p style="font-size:18px;margin-top:4px"></p></div>
+<div id="lnav" hidden></div>
 <div class="pc"><div class="n" id="lpace"></div><p id="lpu"></p></div><div id="gauge"><i></i><b></b></div>
 <dl class="lm" id="lm"></dl><div id="lmap" class="map" hidden></div><svg id="lrel" role="img" aria-label="Avancement dans la séance"></svg>
 <div class="side" id="lside"><div class="watch" id="w2" style="margin:auto"><div><small></small><b></b><span></span></div></div><p class="s14" style="text-align:center;margin-top:10px;color:#ffffffb8">Ce que ta montre affiche</p></div>
@@ -66,5 +67,5 @@
 <div id="poche" hidden><p>Praxo continue</p><p class="n" id="pt"></p><p id="pd"></p><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="40" fill="none" stroke="#1c2527" stroke-width="5"/><circle id="pring" cx="46" cy="46" r="40" fill="none" stroke="#7d8d92" stroke-width="5" stroke-dasharray="251" stroke-dashoffset="251" transform="rotate(-90 46 46)"/></svg><p>Maintiens le doigt pour rallumer</p></div>
 <dialog id="sheet" aria-labelledby="sht"></dialog><div id="toast" role="status" hidden></div><div id="tip" class="tip" hidden></div>
 <script src="leaflet.js"></script>
-<script src="core.js"></script><script src="engine.js"></script><script src="live.js"></script><script src="files.js"></script><script src="icons.js"></script><script src="people.js"></script><script src="moves.js"></script><script src="draw.js"></script><script src="demo.js"></script><script src="app.js"></script>
+<script src="core.js"></script><script src="engine.js"></script><script src="live.js"></script><script src="nav.js"></script><script src="voice.js"></script><script src="files.js"></script><script src="icons.js"></script><script src="people.js"></script><script src="moves.js"></script><script src="draw.js"></script><script src="demo.js"></script><script src="app.js"></script>
 </body></html>

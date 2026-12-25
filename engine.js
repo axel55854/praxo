@@ -2,13 +2,13 @@
 (function (G) {
 'use strict';
 const X = G.PX = G.PX || {}, hav = X.hav;
-const vms = p => { p = Math.round(p); return `${Math.floor(p / 60)} minutes ${p % 60 ? p % 60 : ''}`.trim(); };
+const vms = p => { p = Math.round(p / 5) * 5; return `${Math.floor(p / 60)} minutes ${p % 60 ? p % 60 : ''}`.trim(); };
 const vd = e => e.m ? e.m < 1000 ? `${e.m} mètres` : `${X.nf(e.m / 1000)} kilomètres` : e.s < 60 ? `${e.s} secondes` : `${Math.floor(e.s / 60)} minute${e.s >= 120 ? 's' : ''}${e.s % 60 ? ' ' + e.s % 60 : ''}`;
 
 X.Engine = class {
   // c : sport, steps, segs [{id, name, p, L, rec}], route [[lat, lon]], cap (pouls maximal en endurance), say {km, pace, seg}
   constructor(c, now) {
-    this.sport = c.sport || 'course'; this.steps = c.steps || []; this.segs = c.segs || []; this.route = c.route || null; this.cap = c.cap || 0; this.say = { km: 1, pace: 1, seg: 1, ...c.say };
+    this.sport = c.sport || 'course'; this.steps = c.steps || []; this.segs = c.segs || []; this.route = c.route || null; this.nav = c.nav || null; this.cap = c.cap || 0; this.say = { km: 1, pace: 1, seg: 1, ...c.say };
     this.t = 0; this.d = 0; this.last = now; this.on = true; this.auto = false; this.p = []; this.win = []; this.ev = []; this.log = []; this.hr = 0; this.hrAt = 0; this.up = 0; this.acc = null; this.pos = null;
     this.k = null; this.i = this.steps.length ? 0 : -1; this.s0 = 0; this.d0 = 0; this.cue = { t: -99, dir: 0, n: 0, ok: 0 }; this.hs = [0, 0]; this.km = { n: 0, t: 0 }; this.still = 0; this.sg = null; this.sgLast = ''; this.off = { n: 0, on: false }; this.hot = 0; this.end = false;
     if (this.i == 0) this.announce();
@@ -54,9 +54,9 @@ X.Engine = class {
     if (this.auto) { this.last = now; if (hav(w[1], c) > 4.5) { this.auto = false; this.brk = 0; } else return; }
     this.tick(now);
     if (l && !this.brk) { if (m < Math.max(3, q.acc * .55)) return; if (m / Math.max(.5, this.t - l[3]) > (this.sport == 'velo' ? 28 : 11)) { this.jump = (this.jump || 0) + 1; if (this.jump < 4) return; this.brk = 1; } else this.d += m; }
-    this.jump = 0; const pt = [c[0], c[1], q.ele ?? null, this.t, this.hr && now - this.hrAt < 8000 ? this.hr : 0]; if (this.brk && l) pt[5] = 1; this.brk = 0; this.p.push(pt); this.seg(pt); this.follow(raw);
+    this.jump = 0; const pt = [c[0], c[1], q.ele ?? null, this.t, this.hr && now - this.hrAt < 8000 ? this.hr : 0]; if (this.brk && l) pt[5] = 1; this.brk = 0; this.p.push(pt); this.seg(pt); if (this.nav) { this.nav.at(raw, this); this.nav.after(this); } else this.follow(raw);
     const n = Math.floor(this.d / 1000);
-    if (n > this.km.n) { const s = this.t - this.km.t; this.km = { n, t: this.t }; if (this.say.km && !this.step?.q) this.emit('km', `Km ${n} en ${X.ms(s)}`, `Moyenne ${X.pace(this.sport, this.d, this.t)}, temps ${X.ms(this.t)}`, this.sport == 'velo' ? `Kilomètre ${n}. ${X.nf(3600 / s, 0)} kilomètres heure.` : `Kilomètre ${n}, en ${vms(s)}.`); }
+    if (n > this.km.n) { const s = this.t - this.km.t; this.km = { n, t: this.t }; if (this.say.km && !this.step?.q) this.emit('km', `Km ${n} en ${X.ms(s)}`, `Moyenne ${X.pace(this.sport, this.d, this.t)}, temps ${X.ms(this.t)}`, this.sport == 'velo' ? `Kilomètre ${n}. ${X.nf(3600 / s, 0)} kilomètres heure.` : `Kilomètre ${n}, en ${Math.floor(s / 60)} minutes ${Math.round(s % 60) || ''}.`); }
   }
   cur() { // allure du moment, en secondes par km
     const p = this.p, z = p[p.length - 1]; if (!z || this.t - z[3] > 9) return 0; const W = this.step?.m && this.step.m < 700 || this.step?.s < 100 ? 14 : 26; let i = p.length - 1, m = 0;
@@ -65,17 +65,17 @@ X.Engine = class {
   coach() { // « ralentis », « accélère un peu », puis silence si l'écart persiste
     const e = this.step, c = this.cue, el = this.t - this.s0;
     if (this.cap && e?.z == 'E' && !e.q && this.hr > this.cap && this.hrAt) { if (!this.hot) this.hot = this.t; else if (this.t - this.hot > 40 && this.t - c.t > 90) { this.hot = 0; c.t = this.t; this.emit('pace', 'Ralentis', `${this.hr} puls./min, reste sous ${this.cap}`, `Ralentis. Pouls à ${this.hr}, reste sous ${this.cap}.`); return; } } else this.hot = 0;
-    if (!this.say.pace || !e?.lo || el < (e.m && e.m < 700 ? 22 : 45)) return; const p = this.cur(); if (!p) return;
+    if (this.nav?.near(45)) return; if (!this.say.pace || !e?.lo || el < (e.m && e.m < 700 ? 22 : 45)) return; const p = this.cur(); if (!p) return;
     const dir = p < e.lo * .985 ? 1 : p > e.hi * 1.015 ? -1 : 0, wait = c.n >= 2 ? 170 : 50;
     if (!dir) { if (c.n && !c.ok && this.t - c.t > 15) { c.ok = 1; c.n = 0; c.t = this.t; this.emit('pace', 'Voilà, c’est bon', `${X.ms(p)} /km, garde cette allure`, 'Voilà, garde cette allure.'); } return; }
-    if (dir < 0 && !e.q) return; // en endurance, aller lentement n'est jamais une faute
+    if (dir < 0 && !e.q && !e.aim) return; // en endurance, aller lentement n'est jamais une faute
     if (this.t - c.t < wait) return; c.n = c.dir == dir ? c.n + 1 : 1; c.dir = dir; c.t = this.t; c.ok = 0;
     this.emit('pace', dir > 0 ? 'Ralentis' : 'Accélère un peu', `${X.ms(p)} /km, vise ${X.rng(e.lo, e.hi)}`, `${dir > 0 ? 'Ralentis' : 'Accélère un peu'}. Tu es à ${vms(p)}, vise ${vms((e.lo + e.hi) / 2)}.`);
   }
   seg(q) {
     if (!this.say.seg) return; const s = this.sg;
-    if (s) { const e = q[3] - s.t0, f = (this.d - s.m0) / s.L, end = s.p[s.p.length - 1]; if (f > .85 && hav(q, end) < 35) { this.emit('seg', `${s.name} : ${X.ms(e)}`, s.rec ? e < s.rec ? `Record battu de ${X.nf(s.rec - e, 0)} s` : `À ${X.nf(e - s.rec, 0)} s de ton record` : 'Premier temps enregistré'); this.sgLast = s.id; this.sg = null; } else if (f > 1.35) this.sg = null; return; }
-    for (const s of this.segs) if (s.id != this.sgLast && hav(q, s.p[0]) < 28) { this.sg = { ...s, t0: q[3], m0: this.d }; this.emit('seg', s.name, s.rec ? `C’est parti. Record : ${X.ms(s.rec)}` : 'C’est parti'); return; }
+    if (s) { const e = q[3] - s.t0, f = (this.d - s.m0) / s.L, end = s.p[s.p.length - 1]; if (f > .85 && hav(q, end) < 35) { this.emit('seg', `${s.name} : ${X.ms(e)}`, s.rec ? e < s.rec ? `Record battu de ${X.nf(s.rec - e, 0)} s` : `À ${X.nf(e - s.rec, 0)} s de ton record` : 'Premier temps enregistré', `Segment terminé, en ${X.ms(e)}.${s.rec && e < s.rec ? ' Record battu !' : ''}`); this.sgLast = s.id; this.sg = null; } else if (f > 1.35) this.sg = null; return; }
+    for (const s of this.segs) if (s.id != this.sgLast && hav(q, s.p[0]) < 28) { this.sg = { ...s, t0: q[3], m0: this.d }; this.emit('seg', s.name, s.rec ? `C’est parti. Record : ${X.ms(s.rec)}` : 'C’est parti', `Segment. C’est parti.${s.rec ? ` Record : ${X.ms(s.rec)}.` : ''}`); return; }
   }
   follow(q) { // éloignement du parcours choisi
     if (!this.route) return; let b = 1e9; const r = this.route, k = Math.cos(q[0] * Math.PI / 180) * 111320;
@@ -84,10 +84,10 @@ X.Engine = class {
   }
   state() {
     const e = this.step, el = this.t - this.s0, dd = this.d - this.d0;
-    return { t: this.t, d: this.d, cur: this.cur(), avg: this.d > 60 ? this.t / this.d * 1000 : 0, hr: this.hr, acc: this.acc, on: this.on, auto: this.auto, end: this.end, i: this.i, step: e, left: e ? e.s ? { s: Math.max(0, e.s - el) } : { m: Math.max(0, e.m - dd) } : null, f: e ? Math.min(1, e.s ? el / e.s : dd / e.m) : 1, nxt: this.steps[this.i + 1] || null, sg: this.sg ? { n: this.sg.name, t: this.t - this.sg.t0 } : null, off: this.off.on ? this.off.m : 0 };
+    return { t: this.t, d: this.d, cur: this.cur(), avg: this.d > 60 ? this.t / this.d * 1000 : 0, hr: this.hr, acc: this.acc, on: this.on, auto: this.auto, end: this.end, i: this.i, step: e, left: e ? e.s ? { s: Math.max(0, e.s - el) } : { m: Math.max(0, e.m - dd) } : null, f: e ? Math.min(1, e.s ? el / e.s : dd / e.m) : 1, nxt: this.steps[this.i + 1] || null, sg: this.sg ? { n: this.sg.name, t: this.t - this.sg.t0 } : null, off: this.nav?.lost ? this.nav.e : this.off.on ? this.off.m : 0, nav: this.nav ? this.nav.next() : null };
   }
-  dump() { const o = {}; for (const k of ['sport', 'steps', 'route', 'cap', 'say', 't', 'd', 'p', 'log', 'i', 's0', 'd0', 'km', 'end', 'sgLast']) o[k] = this[k]; return o; } // reprise après coupure
-  static load(o, now) { const e = new X.Engine({ ...o, steps: [], segs: o.segs || [] }, now); Object.assign(e, o); e.on = false; e.ev = []; return e; }
+  dump() { const o = {}; for (const k of ['sport', 'steps', 'route', 'cap', 'say', 't', 'd', 'p', 'log', 'i', 's0', 'd0', 'km', 'end', 'sgLast']) o[k] = this[k]; if (this.nav) o.nav = this.nav.dump(); return o; } // reprise après coupure
+  static load(o, now) { const e = new X.Engine({ ...o, steps: [], segs: o.segs || [] }, now); Object.assign(e, o); e.nav = o.nav ? X.Nav.load(o.nav) : null; e.on = false; e.ev = []; return e; }
 };
 
 // Coureuse simulée : suit une boucle à l'allure des étapes, avec des écarts réalistes
