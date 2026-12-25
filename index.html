@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Praxo suivi sportif</title>
+<meta name="claude:search" content="Praxo, coach de course à pied et carnet sportif personnel. Il bâtit un plan jour par jour vers un 5 km, 10 km, semi ou marathon, l'ajuste selon les sorties et la fatigue, guide la séance en direct avec des messages courts pour la montre, et analyse forme, records, segments et parcours. Style de carnet imprimé en deux encres, reliefs dessinés à plat, bleu et rouge. Autres noms : appli de running, plan d'entraînement, journal de course.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#141c66"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gm" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="43"><stop offset=".46" stop-color="var(--S)"/><stop offset=".46" stop-color="var(--ink)"/></linearGradient></defs></svg>
+<header id="top"><div class="w"><a class="logo" href="#coach">Praxo</a><button id="set">Réglages</button></div></header>
+<main>
+<section id="v-coach">
+<div id="hero"><svg class="sky" id="sky" aria-hidden="true"></svg><div class="w txt"><p class="date" id="hdate"></p><h1 id="htitle">Ta séance du jour</h1><p class="why hand" id="hwhy"></p><p class="meta" id="hmeta"></p><div class="row" id="hact"></div><div id="relief"></div></div></div>
+<div id="stepinfo"><div class="w" id="steptxt" role="status"></div></div>
+<div class="w"><div id="feel"><h3>Comment te sens-tu aujourd’hui ?</h3><div class="seg" id="feels"></div></div></div>
+<div class="w sec" id="b-temps"><h2>Combien de temps as-tu ?</h2><div id="tq"></div></div>
+<div class="w sec" id="b-avant"><h2>Avant et après</h2><div id="avant"></div><p style="margin-top:12px"><a class="b" href="#guide">Tout le guide, geste par geste</a></p></div>
+<div class="w sec" id="planned"><div class="duo">
+<div><div class="mon" style="margin-top:0"><h2>Ta semaine</h2><span id="wkm"></span></div><div class="track"><i id="wbar"></i></div><div id="days"></div><div class="row" style="margin-top:14px"><button class="b" data-a="review">Bilan de la semaine passée</button></div><h3 style="margin-top:22px">Ensuite</h3><ul class="nx" id="nexts"></ul></div>
+<div id="b-saison"><h2 id="stitle"></h2><svg id="season" role="img" aria-label="Volume de chaque semaine du plan, du départ à l’objectif"></svg><p class="soft s14" style="margin-top:6px">Un sommet par semaine. Drapeau jaune : test. Drapeau de couleur : jour J.</p><dl class="facts" id="facts"></dl><p style="margin-top:16px"><a class="b" href="#plan">Voir tout le plan</a></p></div></div></div>
+<div class="w sec"><div class="duo">
+<div id="b-defis"><h2>Tes prochains défis</h2><p class="soft" id="gnote" style="margin-top:8px"></p><div id="goals"></div></div>
+<div><div class="stack" id="b-bilan"><h2 id="dbh"></h2><div id="debrief"></div></div><div class="stack" id="b-renfo" style="margin-top:38px"><h2>Renforcement</h2><p id="gymt"></p><div id="gyml"></div></div><div class="stack" id="b-montre" style="margin-top:38px"><h2>Sur ta montre</h2><p id="wtxt"></p><div class="wear"><div class="watch" id="w1"><div><small></small><b></b><span></span></div></div><div class="row" id="wact"></div></div></div></div></div></div>
+<div class="w sec" style="padding-top:0"><div id="me"></div></div>
+</section>
+
+<section id="v-carnet" hidden><div class="band"><div class="w" style="padding-bottom:26px"><h1>Carnet</h1><p class="soft" id="joyt" style="margin-top:10px"></p><svg id="joy" role="group" aria-label="Tes dernières semaines, jour par jour"></svg></div></div>
+<div class="w sec" style="padding-top:22px"><div class="row"><input id="q" type="search" placeholder="Chercher une sortie" aria-label="Chercher une sortie" style="flex:1 1 180px;width:auto"><select id="flt" aria-label="Sport" style="width:auto"></select><button class="b go" id="imp"></button><button class="b" id="man"></button></div><input id="files" type="file" accept=".gpx,.tcx,.fit,.zip,.gz" multiple hidden><p id="prog" role="status" class="soft"></p><div id="list"></div></div></section>
+
+<section id="v-depart" hidden><div class="band"><div class="w" style="padding-bottom:34px"><h1>Courir</h1><p id="gps" class="soft" style="margin-top:10px;max-width:60ch" role="status"></p><div class="row" id="gorow" style="margin-top:20px"></div></div></div>
+<div class="w sec"><div class="duo"><div class="stack"><h2>Que veux-tu faire ?</h2><div class="seg" id="kinds"></div><div id="kbox"></div><div id="pre"></div><p style="margin-top:12px"><a class="b" href="#mesure">Peu de temps, ou il pleut ?</a></p></div>
+<div class="stack" id="opts"><h2>Avant de partir</h2><div class="lab"><label for="rsport">Sport</label><select id="rsport"></select></div><div class="lab"><label for="rroute">Suivre un parcours</label><select id="rroute"></select></div><div id="chatb"></div><div id="sws"></div></div></div></div></section>
+
+<section id="v-carte" hidden><div class="band"><div class="w" style="padding-bottom:24px"><h1>Parcours</h1><p class="soft" id="mnote" style="margin-top:10px;max-width:62ch"></p></div></div>
+<div id="mapbox"><div class="map" id="map"></div><div class="over" id="mtools"></div></div>
+<div class="w sec"><div class="duo"><div class="stack"><h2>Une boucle sur mesure</h2><p class="soft" id="lnote"></p><div class="lab"><label for="lkm">Distance : <b id="lkmv"></b></label><input id="lkm" type="range" min="3" max="25" step="0.5" value="8"></div><div class="row" id="lact"></div><div id="loops"></div></div><div class="stack"><h2>Tes parcours</h2><div id="routes"></div></div></div></div></section>
+
+<section id="v-forme" hidden><div class="band"><div class="w" style="padding-bottom:34px"><h1 id="ftitle">Progrès</h1><p class="soft" id="fsub" style="margin-top:10px;max-width:62ch"></p></div></div>
+<div class="w sec"><div class="duo"><div><h2>Ton endurance</h2><svg class="chart" id="cl" style="height:230px" role="img" aria-label="Indice d’endurance au fil des semaines"></svg><p class="soft s14" style="margin-top:8px">Indice estimé d’après tes chronos et ton pouls, proche d’une VO2max. Il sert à régler tes allures.</p></div>
+<div><h2>Tes temps du moment</h2><table style="margin-top:14px"><thead><tr><th>Distance</th><th>Il y a 8 semaines</th><th>Aujourd’hui</th></tr></thead><tbody id="pred"></tbody></table></div></div></div>
+<div class="w sec"><div class="duo"><div><h2 id="ctitle">Condition et fatigue</h2><svg class="chart" id="cf" style="height:230px" role="img" aria-label="Condition et fatigue sur trois mois"></svg><div class="key"><span><i style="background:var(--sea)"></i>Condition, sur 6 semaines</span><span><i style="background:var(--rose)"></i>Fatigue, sur 7 jours</span></div></div>
+<div><h2>L’équilibre de ton effort</h2><div class="parts" id="parts"></div><div class="key" id="pkey"></div><p id="ptxt" style="margin-top:14px"></p><h2 style="margin-top:34px">Tes allures</h2><table style="margin-top:12px"><tbody id="paces"></tbody></table></div></div></div>
+<div class="w sec"><div class="duo"><div><h2>Tes records</h2><table style="margin-top:14px"><tbody id="recs"></tbody></table></div><div><h2>Tes segments</h2><div id="segs" class="stack" style="margin-top:14px"></div></div></div></div></section>
+
+<section id="v-mesure" hidden><div class="band"><div class="w" style="padding-bottom:30px"><h1>Séance sur mesure</h1><p class="soft" style="margin-top:10px;max-width:58ch">Dis-moi le temps que tu as, échauffement et étirements compris. S’il pleut trop, on reste à la maison, sans aucun matériel.</p></div></div>
+<div class="w sec" style="padding-top:26px"><div id="mq"></div><div id="mout"></div></div></section>
+
+<section id="v-guide" hidden><div class="band"><div class="w" style="padding-bottom:30px"><h1>Échauffement et étirements</h1><p class="soft" style="margin-top:10px;max-width:58ch">Choisis ton moment. Touche un geste pour le voir au ralenti, comprendre où il agit et ce qu’il faut éviter.</p></div></div>
+<div class="w sec" style="padding-top:26px"><div class="seg" id="gk"></div><div id="gset"></div></div>
+<div class="w sec"><div class="duo"><div class="stack"><h2>Les règles simples</h2><p><b>Avant, on bouge.</b> Des gestes dynamiques, du plus doux au plus vif. Évite les longs étirements tenus : au-delà d’une minute par muscle, ils font un peu baisser la force juste après.</p><p><b>Après, on relâche.</b> Tiens chaque position sans à-coups, en soufflant lentement. Ça doit tirer, jamais faire mal.</p><p><b>Après une séance très dure,</b> contente-toi de marcher, et garde les étirements pour plus tard ou le lendemain.</p><p><b>Ce qu’il ne faut pas en attendre :</b> s’étirer entretient la souplesse, mais n’efface pratiquement pas les courbatures.</p></div><div class="stack"><h2>Quand s’arrêter</h2><p>Douleur vive, piqûre, fourmillement ou articulation qui coince : tu arrêtes ce geste.</p><p>Après un claquage, une élongation ou une entorse récente, ne t’étire pas sur la zone sans l’avis d’un médecin ou d’un kinésithérapeute.</p><p>Une douleur qui revient à chaque sortie, ou qui dure plus de quelques jours, se montre aussi.</p><p class="soft s14">Repères : Behm et coll., Applied Physiology, Nutrition, and Metabolism, 2016, pour l’échauffement. Herbert et coll., revue Cochrane, 2011, pour les courbatures. Conseils généraux, qui ne remplacent pas un avis médical.</p></div></div></div></section>
+
+<section id="v-plan" hidden><div class="band"><div class="w" style="padding-bottom:30px"><h1 id="ptitle">Ton plan</h1><p class="soft" id="psub" style="margin-top:10px;max-width:62ch"></p><div class="row" id="pact" style="margin-top:18px"></div></div></div><div class="w sec" id="weeks" style="padding-top:0"></div></section>
+</main>
+<nav id="nav" aria-label="Rubriques"></nav>
+<div id="live" hidden role="dialog" aria-label="Séance en direct"><div class="in">
+<div class="row" style="justify-content:space-between"><span class="badge" id="lbadge"></span><span id="lgps" class="s14"></span><button class="b on" id="lquit" style="min-height:44px"></button></div>
+<div id="lstep"><h2></h2><p style="font-size:18px;margin-top:4px"></p></div>
+<div class="pc"><div class="n" id="lpace"></div><p id="lpu"></p></div><div id="gauge"><i></i><b></b></div>
+<dl class="lm" id="lm"></dl><div id="lmap" class="map" hidden></div><svg id="lrel" role="img" aria-label="Avancement dans la séance"></svg>
+<div class="side" id="lside"><div class="watch" id="w2" style="margin:auto"><div><small></small><b></b><span></span></div></div><p class="s14" style="text-align:center;margin-top:10px;color:#ffffffb8">Ce que ta montre affiche</p></div>
+<div id="ltalk"></div>
+<div id="lmsg" role="status"><b></b><span></span></div>
+<div class="ctl" id="lctl"></div></div></div>
+<div id="gym" hidden role="dialog" aria-label="Renforcement guidé"><div class="gi"><div class="row" style="justify-content:space-between"><span id="gn"></span><button class="b on" id="gx" aria-label="Quitter" style="min-height:44px"></button></div><div class="gm"><h2 id="ge" role="status"></h2><p id="gd"></p><div id="gfig"></div><div class="gc"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" fill="none" stroke="#ffffff24" stroke-width="10"/><circle id="gr" cx="100" cy="100" r="92" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="578" transform="rotate(-90 100 100)"/></svg><b class="n" id="gt"></b></div><p id="gs"></p></div><div class="ctl" id="gb"></div></div></div>
+<div id="poche" hidden><p>Praxo continue</p><p class="n" id="pt"></p><p id="pd"></p><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="40" fill="none" stroke="#1c2527" stroke-width="5"/><circle id="pring" cx="46" cy="46" r="40" fill="none" stroke="#7d8d92" stroke-width="5" stroke-dasharray="251" stroke-dashoffset="251" transform="rotate(-90 46 46)"/></svg><p>Maintiens le doigt pour rallumer</p></div>
+<dialog id="sheet" aria-labelledby="sht"></dialog><div id="toast" role="status" hidden></div><div id="tip" class="tip" hidden></div>
+<script src="leaflet.js"></script>
+<script src="core.js"></script><script src="engine.js"></script><script src="live.js"></script><script src="files.js"></script><script src="icons.js"></script><script src="people.js"></script><script src="moves.js"></script><script src="draw.js"></script><script src="demo.js"></script><script src="app.js"></script>
+</body></html>
