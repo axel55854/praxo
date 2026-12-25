@@ -219,3 +219,4 @@ input[type=time]{min-width:128px}.cols span{width:66px}.cols button{width:36px}
 @media(max-height:480px){#gym #gfig{grid-column:1!important;grid-row:1/span 4!important;width:50svh}#gym .gm{grid-template-rows:auto auto auto}}@media(max-height:620px) and (max-width:559px){#gfig{width:46vw}#gym .gi{gap:6px}}
 @media(max-height:480px){#gym h2{font-size:25px}#gym .gi{max-width:760px;gap:6px}#gd{font-size:15px;line-height:1.35;min-height:0}#gym #gfig{width:44svh}#gym .gc{width:32svh!important}#gb{position:sticky;bottom:0}}
 #mq .sw{margin-top:16px;border-top:0}
+.leaflet-touch .leaflet-control-layers-toggle,.leaflet-control-layers-toggle{width:auto!important;height:auto!important;padding:9px 12px;font:600 14px Main,sans-serif;font-family:inherit;color:#141c66;background:#fff}.leaflet-bar,.leaflet-control-layers{border-radius:0!important}

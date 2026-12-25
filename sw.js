@@ -1,5 +1,5 @@
 // Praxo hors connexion : l'appli est gardée en entier, les cartes déjà vues aussi
-const V = 'praxo-1ec26ffb', APP = ['./', 'index.html', 'style.css', 'leaflet.css', 'leaflet.js', 'core.js', 'engine.js', 'live.js', 'files.js', 'icons.js', 'people.js', 'moves.js', 'f/main.woff2', 'draw.js', 'demo.js', 'app.js', 'f/titre.woff2', 'f/instrument.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge.png'], MAPS = 'praxo-cartes';
+const V = 'praxo-2b18bec7', APP = ['./', 'index.html', 'style.css', 'leaflet.css', 'leaflet.js', 'core.js', 'engine.js', 'live.js', 'files.js', 'icons.js', 'people.js', 'moves.js', 'f/main.woff2', 'draw.js', 'demo.js', 'app.js', 'f/titre.woff2', 'f/instrument.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge.png'], MAPS = 'praxo-cartes';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(APP.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (/^praxo-/.test(k) && k != V && k != MAPS && k != 'praxo-partage') await caches.delete(k); await self.clients.claim(); })()));
 let n = 0;
