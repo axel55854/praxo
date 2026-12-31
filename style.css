@@ -277,3 +277,5 @@ input[type=time]{min-width:128px}.cols span{width:66px}.cols button{width:36px}
 #vs td{white-space:nowrap}@media(max-width:360px){#vs td,#vs th{font-size:14px;padding-right:5px}#vs td.n{font-size:16px}}
 
 #pdays,#jrs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));max-width:520px}#pdays button,#jrs button{padding-inline:0;font-size:15px}form.g .b.full{margin-right:0;width:100%}
+
+.sec[hidden]+.sec{padding-top:clamp(38px,6vw,72px)}#v-forme.vide .sec:not(#p-vide){display:none}td:only-child{text-align:left!important}
