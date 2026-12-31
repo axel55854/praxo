@@ -7,12 +7,13 @@ const X = G.PX = G.PX || {};
 const pad = n => String(n).padStart(2, '0');
 X.iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 X.day = s => { const [a, b, c] = String(s).split('-'); return new Date(+a, b - 1, +c, 12); };
-X.add = (s, n) => { const d = X.day(s); d.setDate(d.getDate() + n); return X.iso(d); };
+const AD = new Map(); X.add = (s, n) => { const k = s + n; let v = AD.get(k); if (v === undefined) { if (AD.size > 9000) AD.clear(); const d = X.day(s); d.setDate(d.getDate() + n); AD.set(k, v = X.iso(d)); } return v; };
 X.diff = (a, b) => Math.round((X.day(a) - X.day(b)) / 864e5);
 X.dow = s => (X.day(s).getDay() + 6) % 7 + 1; // 1 = lundi
-X.mon = s => X.add(s, 1 - X.dow(s));
-X.dfr = (s, o) => X.day(s).toLocaleDateString('fr-FR', o || { day: 'numeric', month: 'long' });
-X.nf = (n, d = 1) => (+n || 0).toLocaleString('fr-FR', { maximumFractionDigits: d });
+const MO = new Map(); X.mon = s => { let m = MO.get(s); if (!m) { if (MO.size > 6000) MO.clear(); MO.set(s, m = X.add(s, 1 - X.dow(s))); } return m; };
+// créer un format de date coûte cher : un seul par écriture, réutilisé
+const DF = new Map(), NF = [], DM = { day: 'numeric', month: 'long' }; X.dfr = (s, o) => { const k = o ? JSON.stringify(o) : ''; let f = DF.get(k); if (!f) DF.set(k, f = new Intl.DateTimeFormat('fr-FR', o || DM)); return f.format(X.day(s)).replace(/(^|\s)1 (?=[a-zà-ÿ])/, '$11er '); };
+X.nf = (n, d = 1) => (NF[d] ||= new Intl.NumberFormat('fr-FR', { maximumFractionDigits: d })).format(+n || 0);
 X.ms = s => { s = Math.round(s); return s >= 3600 ? Math.floor(s / 3600) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60) : Math.floor(s / 60) + ':' + pad(s % 60); };
 X.hm = s => { const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + pad(m % 60) : ''); };
 X.pace = (sp, m, s) => !(m > 0 && s > 0) ? '–' : sp == 'velo' ? X.nf(m / s * 3.6) + ' km/h' : sp == 'natation' ? X.ms(s / m * 100) + ' /100 m' : X.ms(s / m * 1000) + ' /km';
@@ -50,7 +51,7 @@ X.path = (p, w, h, m) => { // tracé cadré dans une boîte
 // résumé gardé avec la séance, pour ne pas relire la trace à chaque écran
 X.digest = (p, sport) => {
   if (p.length < 3) return null;
-  const d = dist(p), T = d[d.length - 1], m = { be: {}, hb: {}, sp: [], al: [] };
+  const d = dist(p), T = d[d.length - 1], m = { v: 2, be: {}, hb: {}, sp: [], al: [] }, sg = X.sigOf?.(p, d); if (sg) m.sg = sg;
   if (sport == 'course') for (const [D] of X.DIST) if (T >= D) { const t = best(p, d, D); if (isFinite(t)) m.be[D] = Math.round(t); }
   let hs = 0, ht = 0, hx = 0;
   for (let i = 1; i < p.length; i++) { const h = p[i][4], dt = p[i][3] - p[i - 1][3]; if (h && dt > 0) { hs += h * dt; ht += dt; hx = Math.max(hx, h); const b = Math.floor(h / 5) * 5; m.hb[b] = Math.round((m.hb[b] || 0) + dt); } }
@@ -69,6 +70,10 @@ X.digest = (p, sport) => {
     const H = (a, b) => { let s = 0, n = 0; for (let u = a; u < b; u++) if (p[u][4]) { s += p[u][4]; n++; } return n ? s / n : 0; }, h1 = H(0, h), h2 = H(h, p.length);
     if (h1 && h2) m.dec = +((((d[h] / t1) / h1) / (((T - d[h]) / t2) / h2) - 1) * 100).toFixed(1);
   }
+  if (T > 2000) { // régularité : écart habituel de l'allure ramenée au plat, par tranches de 250 m
+    const l = []; let i = d.findIndex(v => v > 300); for (let j = i + 1; j < p.length; j++) { if (p[j][5]) { i = j; continue; } const L = d[j] - d[i]; if (L < 250) continue; const dt = p[j][3] - p[i][3]; if (dt > 0) l.push(dt / (L * (alt ? cost(((p[j][2] ?? 0) - (p[i][2] ?? 0)) / L) : 1)) * 1000); i = j; }
+    if (l.length > 5) { const q = med(l); m.rg = Math.round(1.4826 * med(l.map(v => Math.abs(v - q)))); }
+  }
   m.th = X.path(X.thin(p, 70), 84, 66, 8);
   return m;
 };
@@ -83,15 +88,16 @@ X.time = (m, L) => { let a = m / 500, b = m / 40; for (let i = 0; i < 60; i++) {
 X.zones = L => { const p = x => 60000 / X.vFor(L * x), mr = X.time(42195, L) / 42.195; return { W: null, E: [p(.74), p(.62)], M: [mr * .98, mr * 1.03], T: [p(.9), p(.85)], I: [p(1), p(.95)], R: [p(1.1), p(1.03)] }; };
 X.hrr = (h, P) => (h - P.hrest) / Math.max(20, P.hmax - P.hrest);
 X.level = (acts, P, today) => {
-  const from = X.add(today, -84), h = []; let b = 0, src = null;
-  const see = (v, s) => { if (v > b && v < 90) { b = v; src = s; } };
+  const from = X.add(today, -84), h = [], top = {}; let b = 0, src = null, who = null;
+  const see = (v, s, id) => { if (!(v < 90)) return; if (id && v > (top[id] || 0)) top[id] = v; if (v > b) { b = v; src = s; who = id; } };
   if (P.chrono?.m && P.chrono.s && (!P.chrono.date || P.chrono.date >= X.add(today, -180))) see(X.idx(P.chrono.m, P.chrono.s), 'chrono');
   for (const a of acts) if (a.sport == 'course' && a.date >= from && a.date <= today) {
     const m = a.m;
-    if (m?.be) for (const D in m.be) if (D >= 1500) see(X.idx(+D, m.be[D]), 'records');
-    if (a.km >= 1.5 && a.s > 300) see(X.idx(m?.eq || a.km * 1000, a.s), 'records');
+    if (m?.be) for (const D in m.be) if (D >= 1500) see(X.idx(+D, m.be[D]), 'records', a.id);
+    if (a.km >= 1.5 && a.s > 300) see(X.idx(m?.eq || a.km * 1000, a.s), 'records', a.id);
     if (m?.hr && a.s >= 1200 && !(X.HARD[a.sc]) && h.length < 8) { const x = X.hrr(m.hr, P); if (x > .5 && x < .92) h.push((vo2((m.eq || a.km * 1000) / a.s * 60) - 3.5) / x + 3.5); }
   }
+  if (who) { const l = Object.values(top).sort((x, y) => y - x); if (l.length > 3 && l[0] > l[1] * 1.12) b = l[1] * 1.04; }
   if (h.length >= 3) { const v = med(h); if (!b) { b = v; src = 'coeur'; } else if (v > b) { b = Math.min(b * 1.1, b + (v - b) * .6); src = 'records et cœur'; } }
   return b ? { L: b, src } : null;
 };
@@ -111,7 +117,7 @@ X.form = (acts, P, L, today, n = 180) => {
   for (let i = n; i >= 0; i--) { const d = X.add(today, -i), e = by[d] || 0, b = c - f; c += (e - c) * (1 - Math.exp(-1 / 42)); f += (e - f) * (1 - Math.exp(-1 / 7)); o.push({ d, c, f, b, e }); }
   return o;
 };
-X.weekKm = (acts, mon, sp = 'course') => sum(acts.filter(a => a.sport == sp && a.date >= mon && a.date < X.add(mon, 7)), a => a.km);
+X.weekKm = (acts, mon, sp = 'course') => { const to = X.add(mon, 7); let k = 0; for (const a of acts) if (a.sport == sp && a.date >= mon && a.date < to) k += a.km; return k; };
 X.recent = (acts, today) => { // volume habituel : moyenne des 4 dernières semaines pleines
   const m = X.mon(today), l = [1, 2, 3, 4].map(k => X.weekKm(acts, X.add(m, -7 * k))); return Math.max(sum(l, x => x) / 4, l[0] * .9);
 };
@@ -216,10 +222,11 @@ X.recap = s => { // lecture courte des étapes, répétitions regroupées
 // par objectif : volume maximal (4 séances), sortie longue maximale, semaines d'affûtage
 const CAP = { 5: [30, 12, 1], 10: [42, 16, 1], 21.1: [55, 20, 2], 42.2: [72, 32, 3], 0: [38, 16, 0] }, TAP = { 1: [.5], 2: [.7, .45], 3: [.8, .6, .4] };
 X.PH = { base: 'Bâtir la base', dev: 'Développer la vitesse', spe: 'Préparer l’allure', affutage: 'Affûter', forme: 'Entretenir' };
+X.MODES = [['forme', 'Garder la forme'], ['reprise', 'Reprendre en douceur'], ['endurance', 'Courir plus longtemps'], ['vitesse', 'Courir plus vite']]; X.MODE = Object.fromEntries(X.MODES);
 X.span = (g, days) => ({ min: g ? 3 : 8, max: g == 42.2 ? 26 : 24 });
 X.anchor = (o, acts, today) => { // point de départ mémorisé du plan
-  const v = Math.max(X.recent(acts, today), +o.vol || 0), D = o.days.length;
-  return { g: +o.g || 0, date: o.g ? o.date : '', days: [...o.days].sort(), longDay: o.longDay || 0, t: o.t || 0, created: today, start: X.mon(today), v0: +clamp(v || 6, D * 2.5, 90).toFixed(1), l0: +Math.max(0, ...acts.filter(a => a.sport == 'course' && a.date >= X.add(today, -35)).map(a => a.km)).toFixed(1), novice: v < 7 ? 1 : 0 };
+  const v = Math.max(X.recent(acts, today), +o.vol || 0), D = o.days.length, past = Math.max(0, ...[...Array(44)].map((_, k) => { const m = X.add(X.mon(today), -7 * (k + 4)); return [0, 1, 2, 3].reduce((s, j) => s + X.weekKm(acts, X.add(m, 7 * j)), 0) / 4; })), back = !+o.g && o.mode == 'reprise' && past >= 10; // déjà coureuse : la reprise part plus haut que celle d'une débutante
+  return { g: +o.g || 0, ...(+o.g ? {} : { mode: o.mode || 'forme' }), ...(o.wmax ? { wmax: +o.wmax } : {}), ...(back ? { back: v < 5 ? 2 : 1 } : {}), date: o.g ? o.date : '', days: [...o.days].sort(), longDay: o.longDay || 0, t: o.t || 0, created: today, start: X.mon(today), v0: +clamp(back ? Math.max(v, past * .4) : v || 6, D * 2.5, 90).toFixed(1), l0: +Math.max(0, ...acts.filter(a => a.sport == 'course' && a.date >= X.add(today, -35)).map(a => a.km)).toFixed(1), novice: v < 7 && !back ? 1 : 0 };
 };
 const gap = (a, b) => { const x = Math.abs(a - b); return Math.min(x, 7 - x); };
 X.longDay = A => A.days.includes(A.longDay) ? A.longDay : A.days.includes(7) ? 7 : A.days.includes(6) ? 6 : A.days[A.days.length - 1];
@@ -230,48 +237,62 @@ X.plan = ctx => {
   let start = A.start, v0 = A.v0, cyc = 0;
   if (!g) while (X.diff(today, start) >= 56) { start = X.add(start, 56); v0 = Math.max(v0 * .9, X.recent(runs, start)); cyc++; }
   const n = g ? Math.round(X.diff(X.mon(A.date), start) / 7) + 1 : 8; if (n < 1) return null;
-  const [cap, lmax, tp0] = CAP[g], tp = Math.min(tp0, Math.max(0, n - 1)), D = A.days.length, days = [...A.days].sort((a, b) => a - b), lg = X.longDay(A);
-  const peak = Math.max(v0, Math.min(cap * ({ 1: .4, 2: .62, 3: .85, 4: 1, 5: 1.15 }[D] || 1.3), v0 * 2.3)), share = { 1: 1, 2: .56, 3: .42, 4: .35 }[D] || .31;
-  const target = g ? A.t || (L ? X.time(M_OF[g], L * X.gain(n)) : 0) : 0, band = t => [t / M_OF[g] * 1000 * .985, t / M_OF[g] * 1000 * 1.015], rp = target ? band(target) : null, nowT = g && L ? X.time(M_OF[g], L) : 0;
-  const oth = days.filter(d => d != lg).sort((a, b) => (b == A.hard) - (a == A.hard) || gap(b, lg) - gap(a, lg)), q1 = D >= 3 ? oth[0] : 0, q2 = D >= 4 ? oth.filter(d => d != q1 && gap(d, q1) >= 2)[0] || 0 : 0;
-  const weeks = [], cnt = {}, cq = {}; let v = v0, f = 1;
-  const rpAt = w => !target ? null : !nowT || nowT <= target ? rp : band(target + (nowT - target) * Math.max(0, 1 - (w + 2) / n));
+  const [cap, lmax, tp0] = CAP[g], tp = Math.min(tp0, Math.max(0, n - 1)), mode = g ? '' : A.mode || 'forme';
+  const lay = ds => { const days = [...ds].sort((a, b) => a - b), D = days.length, lg = X.longDay({ ...A, days }), oth = days.filter(d => d != lg).sort((a, b) => (b == A.hard) - (a == A.hard) || gap(b, lg) - gap(a, lg)), q1 = D >= 3 ? oth[0] : 0, q2 = D >= 4 ? oth.filter(d => d != q1 && gap(d, q1) >= 2)[0] || 0 : 0; return { days, D, lg, oth, q1, q2, share: { 1: 1, 2: .56, 3: .42, 4: .35 }[D] || .31 }; };
+  const now = lay(A.days), old = (A.hist || []).map(h => ({ to: h.to, l: lay(h.days) })), { D } = now, wi = clamp(Math.floor(X.diff(X.mon(today), start) / 7), 0, n - 1), rem = n - 1 - wi;
+  const peak = Math.max(v0, Math.min(cap * ({ 1: .4, 2: .62, 3: .85, 4: 1, 5: 1.15 }[D] || 1.3), v0 * 2.3));
+  const target = g ? A.t || (L ? X.time(M_OF[g], L * X.gain(rem)) : 0) : 0, band = t => [t / M_OF[g] * 1000 * .985, t / M_OF[g] * 1000 * 1.015], rp = target ? band(target) : null, nowT = g && L ? X.time(M_OF[g], L) : 0;
+  const weeks = [], cnt = {}, cq = {}, offs = P.off || [], light = P.light || {}; let v = v0, f = 1, pf = 1, gone = 0, topK = 0, topL = A.l0 || 0;
+  const rpAt = w => !target ? null : !nowT || nowT <= target ? rp : band(target + (nowT - target) * clamp(1 - (w - wi + 1) / (rem + 1), 0, 1));
   let W0 = 0; const mk = (c, o) => { cnt[c] = (cnt[c] || 0) + 1; return X.make(c, { ...o, k: cnt[c] - 1, L, g, rp: c == 'course' ? rp : rpAt(W0) }, zn); };
   for (let w = 0; w < n; w++) {
-    W0 = w; const ws = X.add(start, 7 * w), left = n - 1 - w, tap = left < tp, rec = !tap && w % 4 == 3 && left > tp, N = n - tp;
+    W0 = w; const ws = X.add(start, 7 * w), left = n - 1 - w, tap = left < tp, eased = !!light[ws] && !tap, rec = !tap && w % 4 == 3 && left > tp || eased, N = n - tp, { days, D, lg, oth, q1, q2, share } = old.find(h => ws < h.to)?.l || now, away = sum([0, 1, 2, 3, 4, 5, 6], k => offs.some(o => o.a <= X.add(ws, k) && o.b >= X.add(ws, k)) ? 1 : 0);
+    if (!away && gone >= 5) { pf = Math.min(pf, gone <= 8 ? .92 : gone <= 15 ? .82 : gone <= 29 ? .68 : .55); } const soft = !away && gone >= 9 || A.back && w < 4; // retour de pause : on repart plus bas, sans séance rapide
     const ph = tap ? 'affutage' : g ? w < Math.round(N * .34) ? 'base' : w < Math.round(N * .7) ? 'dev' : 'spe' : w < 3 ? 'base' : 'dev';
-    if (w && !rec && !tap) v = Math.min(peak, v * 1.07);
-    const V = (tap ? v * TAP[tp][tp - 1 - left] : rec ? v * .75 : v) * f, ss = [], race = g && left == 0, rd = race ? X.dow(A.date) : 0;
-    const nov = A.novice && w < 8, put = (d, s) => { const date = X.add(ws, d - 1); if (date >= A.created && !(race && d >= rd)) ss.push({ date, ...s }); };
-    if (nov) days.forEach(d => put(d, X.make('marche', { k: w }, zn)));
+    if (w && !rec && !tap && pf >= 1) v = Math.min(peak, v * (mode == 'reprise' ? 1.08 : 1.07));
+    const V = (tap ? v * TAP[tp][tp - 1 - left] : rec ? v * .75 : v) * f * pf, ss = [], race = g && left == 0, rd = race ? X.dow(A.date) : 0;
+    const nov = A.novice && w < 8, put = (d, s) => { const date = X.add(ws, d - 1); if (date < A.created || race && d >= rd || A.edit && date < A.edit && date >= X.mon(A.edit) && !(A.hist?.[A.hist.length - 1]?.days || days).includes(d)) return; if (A.wmax && d <= 5 && d != lg && s.min > A.wmax && s.code != 'course') { const c = X.within(s, A.wmax, zn); s = { ...c, why: c.cut == 2 ? c.why : s.why }; } ss.push({ date, ...s }); };
+    gone = away == 7 ? gone + 7 : away ? (offs.some(o => o.b >= X.add(ws, 6)) ? gone + away : away >= 5 ? away : 0) : 0;
+    if (nov) (D > 3 ? [...new Set([q1, q2 || oth[1], lg])] : days).forEach(d => put(d, X.make('marche', { k: w }, zn))); // débutante : trois sorties au plus, le temps que les tendons s'habituent
+    else if (A.back == 2 && w < 2) days.forEach(d => put(d, X.make('marche', { k: 3 + w }, zn)));
     else if (race) { days.filter(d => d < rd).slice(-2).forEach((d, i, l) => put(d, rd - d == 1 || i == l.length - 1 ? mk('veille', {}) : mk('facile', { km: 5, max: 40 }))); }
     else {
-      const big = g > 40 ? { base: .42, dev: .5, spe: .58 } : g > 20 ? { base: .39, dev: .43, spe: .47 } : {}, lk = clamp(Math.max(V * Math.max(share, big[ph] || 0), Math.min((A.l0 || 0) * (rec || tap ? .7 : .95), V * .55)), 5, lmax), Q = [];
-      const seqB = ['foulees', 'cotes', 'fartlek'], seqD = ['vma', 'seuil', 'vma2', 'tempo'], seqS = g ? ['spe', 'seuil', 'spe', 'vma2'] : seqD, sq = ph == 'base' ? seqB : ph == 'dev' ? seqD : seqS;
+      const big = mode == 'endurance' ? { base: .44, dev: .48 } : g > 40 ? { base: .42, dev: .5, spe: .58 } : g > 20 ? { base: .39, dev: .43, spe: .47 } : {}, lk = clamp(Math.max(V * Math.max(share, big[ph] || 0), Math.min((A.l0 || 0) * (rec || tap ? .7 : .95), V * .55)), 5, topL ? Math.min(lmax, Math.max(topL * 1.15, topL + 1.5, 5)) : lmax), Q = [];
+      const seqB = mode == 'reprise' ? ['foulees'] : mode == 'endurance' ? ['foulees', 'tempo'] : mode == 'vitesse' ? ['fartlek', 'cotes', 'vma'] : ['foulees', 'cotes', 'fartlek'], seqD = mode == 'reprise' ? ['foulees', 'fartlek'] : mode == 'endurance' ? ['tempo', 'foulees', 'seuil', 'foulees'] : mode == 'vitesse' ? ['vma', 'vma2', 'cotes', 'fartlek'] : ['vma', 'seuil', 'vma2', 'tempo'], seqS = g ? ['spe', 'seuil', 'spe', 'vma2'] : seqD, sq = ph == 'base' ? seqB : ph == 'dev' ? seqD : seqS;
       if (!rec && !tap) cq[ph] = (cq[ph] ?? -1) + 1;
-      const c1 = rec ? (ph == 'spe' || (!L && w < 3) ? 'foulees' : 'test') : tap ? 'spe' : sq[cq[ph] % sq.length];
+      const c1 = soft ? A.back && w < 2 ? 'facile' : 'foulees' : rec ? (eased || ph == 'spe' || mode == 'reprise' || (!L && w < 3) ? 'foulees' : 'test') : tap ? 'spe' : sq[cq[ph] % sq.length];
       if (q1) Q.push([q1, mk(c1 == 'spe' && !rp ? 'seuil' : c1, { V, km: V * .28, ph })]);
       else if (D == 2 && w % 2 && ph != 'base') Q.push([oth[0], mk(c1 == 'spe' && !rp ? 'seuil' : c1, { V: V * 1.2, km: V * .4, ph })]);
-      if (q2) Q.push([q2, mk(ph == 'base' || rec || tap ? 'foulees' : ({ vma: 'tempo', vma2: 'seuil', seuil: 'fartlek', tempo: 'vma', spe: 'foulees' }[c1] || 'foulees'), { V: V * .8, km: V * .2, ph })]);
+      if (q2) Q.push([q2, mk(soft ? 'facile' : (ph == 'base' && mode != 'vitesse') || rec || tap || mode == 'reprise' || mode == 'endurance' ? 'foulees' : ({ vma: 'tempo', vma2: 'seuil', seuil: 'fartlek', tempo: 'vma', spe: 'foulees', cotes: 'seuil', fartlek: 'tempo' }[c1] || 'foulees'), { V: V * .8, km: V * .2, ph })]);
       const used = Q.map(q => q[0]), E = days.filter(d => d != lg && !used.includes(d)), rem = V - lk - sum(Q, q => q[1].km);
       Q.forEach(q => put(q[0], q[1])); put(lg, mk('longue', { km: lk, ph, V })); E.forEach(d => put(d, mk('facile', { km: clamp(rem / E.length, 4, Math.max(5, lk * .75)) })));
     }
+    // garde-fou : jamais plus de 12 % au-dessus de la plus grosse semaine déjà prévue
+    if (!race && !nov && topK && ss.length == D) {
+      const lim = Math.max(topK * 1.12, topK + 1.5), over = () => sum(ss, s => s.km) - lim, swap = (s, t) => { const d = s.date; for (const q of Object.keys(s)) delete s[q]; delete t.court; Object.assign(s, t, { date: d }); };
+      if (over() > .3) { const l = ss.find(s => s.code == 'longue'); if (l) { const km = Math.max(5, l.km - over(), l.km * .72); if (km < l.km - .4) swap(l, X.make('longue', { km, ph, V, g, rp: rpAt(w) }, zn)); } }
+      for (const s of ss.filter(s => s.code == 'facile').sort((a, b) => b.km - a.km)) if (over() > .3 && s.km > 4) swap(s, X.make('facile', { km: Math.max(4, s.km - over()) }, zn));
+      for (const s of ss.filter(s => X.HARD[s.code]).sort((a, b) => b.km - a.km)) if (over() > .8 && s.steps.filter(e => e.q).length > 1) swap(s, X.shorter(s, Math.max(.6, 1 - over() / s.km), zn));
+    }
+    if (!race && !rec && !tap && ss.length == D) { topK = Math.max(topK, sum(ss, s => s.km)); topL = Math.max(topL, ...ss.map(s => s.km)); }
     if (race) ss.push({ date: A.date, ...mk('course', {}) });
     ss.sort((a, b) => a.date < b.date ? -1 : 1);
-    const wk = { w, start: ws, ph, rec, race: !!race, ss, km: sum(ss, s => s.km) }; weeks.push(wk);
+    for (const s of ss) if (offs.some(o => o.a <= s.date && o.b >= s.date)) { s.off = 1; s.pause = 1; }
+    const wk = { w, start: ws, ph, rec, eased, away, race: !!race, ss, km: sum(ss.filter(s => !s.pause), s => s.km) }; weeks.push(wk);
     const end = X.add(ws, 6);
     if (ws <= today) { // rapprochement avec ce qui a été couru
       const mine = runs.filter(a => a.date >= ws && a.date <= end && (a.km >= 1.5 || a.s > 720)).sort((a, b) => a.date < b.date ? -1 : 1), free = new Set(mine.map(a => a.id));
       for (const s of ss) { const a = mine.find(a => free.has(a.id) && a.date == s.date); if (a) { s.done = a.id; free.delete(a.id); } }
       for (const s of ss) if (!s.done) { const a = mine.filter(a => free.has(a.id) && Math.abs(X.diff(a.date, s.date)) <= 2 && (s.date <= today || a.sc == s.code)).sort((a, b) => Math.abs(X.diff(a.date, s.date)) - Math.abs(X.diff(b.date, s.date)))[0]; if (a) { s.done = a.id; free.delete(a.id); } }
       wk.did = sum(mine, a => a.km); wk.extra = [...free];
-      if (end < today && !(w == 0 && A.created > ws) && wk.km) { // la suite s'ajuste à ce qui est vraiment fait
+      if (end < today && !(w == 0 && A.created > ws) && wk.km && !away) { // la suite s'ajuste à ce qui est vraiment fait
         const r = wk.did / wk.km, ez = mine.filter(a => a.rpe && !X.HARD[a.sc]), hard = ez.length && sum(ez, a => a.rpe) / ez.length > 6;
-        f = clamp(f * (r < .6 ? .9 : r < .8 ? .96 : r > 1.25 ? 1.03 : 1) * (hard ? .95 : 1), .6, 1.15); wk.f = f;
+        f = clamp(f * (r < .15 ? .85 : r < .6 ? .9 : r < .8 ? .96 : r > 1.25 ? 1.03 : r > .9 && f < 1 ? 1.03 : 1) * (hard ? .95 : 1), .55, 1.15); wk.f = f; wk.r = r;
       }
     }
+    if (pf < 1 && !away && ws <= X.add(today, 400)) pf = Math.min(1, pf * 1.1);
   }
-  const pl = { weeks, n, target, rp, zn, peak, start, g, date: A.date, end: g ? A.date : X.add(start, 7 * n - 1), cyc };
+  const pl = { weeks, n, target, rp, zn, peak, start, g, mode, date: A.date, end: g ? A.date : X.add(start, 7 * n - 1), cyc };
   pl.cur = weeks.find(w => w.start <= today && X.add(w.start, 6) >= today) || null;
   pl.warn = g > 40 && Math.max(...weeks.map(w => Math.max(0, ...w.ss.filter(s => s.code == 'longue').map(s => s.km)))) < 25 ? 'Ton volume actuel est juste pour un marathon à cette date. Un semi-marathon, ou une date plus lointaine, serait plus prudent.' : g > 20 && v0 < 12 && n < 10 ? 'Le délai est court pour ton volume actuel : vise d’abord de finir à l’aise.' : '';
   X.adjust(pl, ctx); return pl;
@@ -287,9 +308,11 @@ X.adjust = (pl, ctx) => { // semaine en cours : séances manquées et choix de l
     else if (o.a == 'code') { const c = X.make(o.c, { km: 6, V: 24, L: ctx.lvl?.L, g: pl.g, rp: pl.rp }, pl.zn); Object.assign(s, c, { from: s.code }); }
     else if (o.a == 'to' && o.d >= today) { s.moved = s.date; s.date = o.d; }
   }
+  const pain = X.pain?.(ctx); pl.pain = pain; if (pain) { // les prochaines sorties deviennent une reprise progressive
+    const from = pain.st == 'reprise' ? today : X.add(today, 1); let k = pain.st == 'reprise' ? pain.step : 1; for (const s of pl.weeks.flatMap(w => w.ss).filter(s => s.date >= from && !s.done && !s.off && s.code != 'course').sort((a, b) => a.date < b.date ? -1 : 1)) { if (k > 3) break; const b = X.backRun(k++, pl.zn), d = s.date; for (const q of Object.keys(s)) if (q != 'moved' && q != 'from') delete s[q]; Object.assign(s, b, { date: d }); } }
   if (W) {
     const late = W.ss.filter(s => s.date < today && !s.done && !s.off); late.forEach(s => s.miss = 1);
-    const k = late.filter(s => s.key).pop(); // une séance clé manquée prend la place d'une séance facile
+    const k = pain ? null : late.filter(s => s.key).pop(); // une séance clé manquée prend la place d'une séance facile
     if (k) { const e = W.ss.find(s => s.date >= today && !s.done && !s.key && !s.off && !W.ss.some(x => x != s && x.key && !x.miss && !x.off && Math.abs(X.diff(x.date, s.date)) <= 1)); if (e) { const d = e.date; Object.assign(e, JSON.parse(JSON.stringify(k)), { date: d, moved: k.date, miss: 0 }); k.moved2 = d; } }
   }
   for (const w of pl.weeks) { w.ss.sort((a, b) => a.date < b.date ? -1 : 1); w.km = sum(w.ss.filter(s => !s.off && !s.moved2), s => s.km); }
@@ -298,16 +321,21 @@ X.adjust = (pl, ctx) => { // semaine en cours : séances manquées et choix de l
 // ce que le coach dit aujourd'hui
 X.now = (ctx, pl) => {
   const { today, P, acts, form } = ctx, zn = pl?.zn, all = pl ? pl.weeks.flatMap(w => w.ss) : [], open = s => !s.done && !s.off && !s.miss, next = all.find(s => s.date > today && open(s)) || null;
-  const f = form[form.length - 1], prev = form[form.length - 2] || f, ran = acts.find(a => a.sport == 'course' && a.date == today && (a.km >= 1.5 || a.s > 720)), feel = P.feel?.date == today ? P.feel.v : '';
+  const f = form[form.length - 1], prev = form[form.length - 2] || f, ran = acts.find(a => a.sport == 'course' && a.date == today && (a.km >= 1.5 || a.s > 720)), feel = ctx.days?.[today]?.f || (P.feel?.date == today ? P.feel.v : '');
   if (ran) return { st: 'fait', a: ran, next, f };
   const s = all.find(x => x.date == today && open(x));
-  if (feel == 'douleur') return { st: 'repos', head: 'On ne force pas', why: 'Une douleur n’est pas une fatigue. Repose-toi, et consulte si elle dure plus de deux ou trois jours.', next, f, was: s };
+  if (feel == 'douleur' && !pl?.pain) return { st: 'repos', head: 'On ne force pas', why: 'Une douleur n’est pas une fatigue : aucune course aujourd’hui.', next, f, was: s };
+  const pain = pl?.pain, ov = X.overload ? X.overload(ctx) : { lv: 0 };
+  if (pain?.st == 'stop') return { st: 'repos', head: 'On ne force pas', why: pain.urg ? 'Pas de course avant un avis médical. Si c’est en cours, appelle le 15 ou le 112.' : 'Une douleur n’est pas une fatigue : aucune course aujourd’hui. ' + (pain.see ? 'Celle-ci mérite l’avis d’un médecin ou d’un kinésithérapeute.' : 'Marche, bouge doucement, et on refait le point demain.'), next, f, was: s, pain };
+  if (pain?.st == 'attente') return { st: 'repos', head: 'Et ta douleur ?', why: `Tu avais mal ${X.ZN[pain.z]} ${pain.ago == 1 ? 'hier' : `il y a ${pain.ago} jours`}. Dis-moi si c’est passé : on reprendra par une sortie courte.`.replace(/  +/g, ' '), next, f, was: s, pain, ask: 1 };
+  if (X.paused?.(P, today)) return { st: 'repos', head: 'Tu es en pause', why: `Le plan reprend après le ${X.dfr(X.paused(P, today).b)}, un cran plus bas pour repartir en douceur.`, next, f, off: 1 };
   if (!s) return { st: 'repos', head: 'Repos aujourd’hui', why: next ? `Ton corps assimile le travail. Prochaine séance : ${X.when(next.date, today)}.` : 'Rien de prévu.', next, f };
-  const hot = prev.c > 12 && prev.f / prev.c > 1.55 && prev.f - prev.c > 14, burnt = prev.c > 12 && prev.f / prev.c > 1.9;
-  if (s.code != 'course' && (feel == 'fatigue' || hot)) {
-    if (burnt && feel == 'fatigue') return { st: 'repos', head: 'Repos conseillé', why: 'Tu te sens fatiguée et tes derniers jours ont été chargés. Un jour sans courir te fera plus progresser.', next, f, was: s };
+  if (s.back) return { st: 'go', s, why: s.why, next, f, pain };
+  const hot = ov.hot, burnt = ov.burnt;
+  if (s.code != 'course' && P.garde != today && (feel == 'fatigue' || hot || ov.lv >= 2 && s.key)) {
+    if (burnt && feel == 'fatigue') return { st: 'repos', head: 'Repos conseillé', why: 'Tu te sens fatiguée et tes derniers jours ont été chargés. Un jour sans courir te fera plus progresser.', next, f, was: s, ov };
     const t = s.key && s.code != 'longue' ? X.make('facile', { km: 5, max: 40 }, zn) : X.shorter(s, .65, zn);
-    return { st: 'go', s: { ...t, date: today }, was: s, why: feel == 'fatigue' ? `Tu te sens fatiguée : j’allège. ${s.key ? 'La séance prévue attendra un meilleur jour.' : ''}` : `Ta fatigue a grimpé vite ces derniers jours : j’allège la séance prévue (${s.name}).`, next, f, soft: 1 };
+    return { st: 'go', s: { ...t, date: today }, was: s, why: feel == 'fatigue' ? `Tu te sens fatiguée : j’allège. ${s.key ? 'La séance prévue attendra un meilleur jour.' : ''}` : `${ov.why?.[0]?.[1] || 'Ta fatigue a grimpé vite ces derniers jours.'} J’allège la séance prévue (${s.name}).`, next, f, soft: 1, ov };
   }
   return { st: 'go', s, why: feel == 'bien' && s.key ? s.why + ' Tu te sens en forme : c’est le bon jour.' : s.moved ? `Séance reprise du ${X.dfr(s.moved, { weekday: 'long' })}. ${s.why}` : s.why, next, f };
 };

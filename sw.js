@@ -1,9 +1,11 @@
 // Praxo hors connexion : l'appli est gardée en entier, les cartes déjà vues aussi
-const V = 'praxo-f01335fc', APP = ['./', 'index.html', 'style.css', 'leaflet.css', 'leaflet.js', 'core.js', 'engine.js', 'live.js', 'files.js', 'icons.js', 'people.js', 'moves.js', 'nav.js', 'voice.js', 'f/main.woff2', 'draw.js', 'demo.js', 'app.js', 'f/titre.woff2', 'f/instrument.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge.png'], MAPS = 'praxo-cartes', SON = 'praxo-voix-7dd8e081', VOIX = ['voix.json', 'voix1.mp3', 'voix2.mp3', 'voix3.mp3'];
+const V = 'praxo-7c2deaf0', APP = ['./', 'index.html', 'style.css', 'leaflet.css', 'leaflet.js', 'core.js', 'stats.js', 'coach.js', 'store.js', 'engine.js', 'live.js', 'files.js', 'icons.js', 'people.js', 'moves.js', 'nav.js', 'voice.js', 'f/main.woff2', 'draw.js', 'demo.js', 'app.js', 'f/titre.woff2', 'f/instrument.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge.png'], MAPS = 'praxo-cartes', SON = 'praxo-voix-ad69f6ba', VOIX = ['voix.json', 'voix1.mp3', 'voix2.mp3', 'voix3.mp3'];
 // la voix est lourde : gardée à part, elle ne se retélécharge que si elle change
 const voix = async r => { const c = await caches.open(SON), h = await c.match(r, { ignoreSearch: true }); if (h) return h; const x = await fetch(r); if (x.ok && x.status == 200) c.put(r.url, x.clone()); return x; };
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(APP.map(u => new Request(u, { cache: 'reload' }))))); });
-self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (/^praxo-/.test(k) && k != V && k != MAPS && k != 'praxo-partage' && k != SON) await caches.delete(k); await self.clients.claim(); const c = await caches.open(SON); for (const u of VOIX) if (!await c.match(u)) await c.add(u).catch(() => {}); })()));
+self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (/^praxo-/.test(k) && k != V && k != MAPS && k != 'praxo-partage' && k != SON) await caches.delete(k); await self.clients.claim(); })()));
+// l'appli demande la voix une fois l'écran prêt, pour ne pas ralentir le premier affichage
+self.addEventListener('message', e => { if (e.data == 'voix') e.waitUntil((async () => { const c = await caches.open(SON); for (const u of VOIX) if (!await c.match(u)) await c.add(u).catch(() => {}); })()); });
 let n = 0;
 const tile = async r => {
   const c = await caches.open(MAPS), h = await c.match(r.url); if (h) return h;

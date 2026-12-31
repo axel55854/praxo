@@ -5,13 +5,14 @@ const X = G.PX;
 const GAP = { discret: 330, normal: 160, bavard: 85 };
 X.CHAT = [['non', 'Aucun'], ['discret', 'Discret'], ['normal', 'Régulier'], ['bavard', 'Bavard']];
 const TECH = [ // un geste à la fois, jamais pendant un effort rapide
-  ['Relâche les épaules', 'Laisse-les descendre, loin des oreilles.'], ['Relâche les mains', 'Comme si tu tenais un papillon sans l’écraser.'], ['Regarde loin devant', 'À vingt mètres devant : ta nuque se redresse toute seule.'], ['Grandis-toi', 'Imagine un fil qui te tire vers le ciel.'], ['Coudes vers l’arrière', 'Tes bras donnent le rythme, sans croiser devant toi.'], ['Pose le pied sous toi', 'Des pas plus courts, plus légers, sans bruit.'], ['Souffle bien fort', 'Vide tes poumons, l’air rentrera tout seul.'], ['Desserre la mâchoire', 'Un visage détendu, et le corps suit.']];
+  ['Relâche les épaules', 'Laisse-les descendre, loin des oreilles.'], ['Relâche les mains', 'Comme si tu tenais un papillon sans l’écraser.'], ['Regarde loin devant', 'À vingt mètres devant : ta nuque se redresse toute seule.'], ['Grandis-toi', 'Imagine un fil qui te tire vers le ciel.'], ['Coudes vers l’arrière', 'Tes bras donnent le rythme, sans croiser devant toi.', 1], ['Pose le pied sous toi', 'Des pas plus courts, plus légers, sans bruit.', 1], ['Souffle bien fort', 'Vide tes poumons, l’air rentrera tout seul.'], ['Desserre la mâchoire', 'Un visage détendu, et le corps suit.'],
+  ['Respire par le ventre', 'Inspire sur trois pas, souffle sur trois pas.'], ['Cours sans bruit', 'Si tes pas claquent, raccourcis la foulée.', 1], ['Garde le bassin haut', 'Comme si tu avais grandi de deux centimètres.'], ['Regarde autour de toi', 'Trouve une chose jolie. Le temps passera plus vite.']];
 const CHEER = {
   doux: ['Tu t’en sors très bien', 'Je suis avec toi', 'Quelle belle régularité', 'Profite de ce moment'], direct: ['Reste concentrée', 'Tiens ta ligne', 'Bon rythme, continue', 'Rien à changer'], rieur: ['Même les pigeons t’applaudissent', 'Tes baskets sont fières de toi', 'Le canapé attendra', 'On dirait presque que c’est facile']
 };
 X.Live = class {
   // o : ton, nom, bavard, rest (pouls au repos), max
-  constructor(e, o = {}) { this.e = e; this.o = { ton: 'doux', bavard: 'normal', ...o }; this.last = 0; this.lastAny = 0; this.n = Math.floor((o.seed || 0) % 8); this.c = 0; this.seen = {}; this.base = null; this.cad = 0; this.feel = 0; this.hillAt = -999; this.logN = 0; this.drink = 0; }
+  constructor(e, o = {}) { this.e = e; this.o = { ton: 'doux', bavard: 'normal', ...o }; this.last = 0; this.lastAny = 0; this.n = Math.floor((o.seed || 0) % 12); this.c = 0; this.seen = {}; this.base = null; this.cad = 0; this.feel = 0; this.hillAt = -999; this.logN = 0; this.drink = 0; }
   say(t, b, v) { this.e.emit('tip', t, b, v || `${t}. ${b}`); this.last = this.lastAny = this.e.t; }
   once(k) { if (this.seen[k]) return false; this.seen[k] = 1; return true; }
   slope() { // pente des 120 derniers mètres, lissée car l'altitude GPS est imprécise
@@ -22,7 +23,7 @@ X.Live = class {
     const s = e.step, el = t - e.s0, quiet = t - this.lastAny, calm = !s?.q, gap = GAP[o.bavard] || 160, run = e.sport == 'course';
     // retour immédiat sur la répétition qui vient de finir
     if (e.log.length > this.logN) { const l = e.log[e.log.length - 1]; this.logN = e.log.length; this.back = l.q && l.lo && l.d > 100 && !l.skip ? l : null; this.backAt = t; }
-    if (this.back && s && t - this.backAt > 9) { const l = this.back, p = l.s / l.d * 1000; this.back = null; const nx = e.steps.slice(e.i).find(x => x.q); return this.say(p < l.lo * .985 ? 'Un peu trop vite' : p > l.hi * 1.015 ? 'Un peu juste, pas grave' : 'Pile dans la cible', `${X.ms(p)} /km. ${p < l.lo * .985 && nx ? 'Garde de l’énergie pour les suivantes.' : p > l.hi * 1.015 && nx ? 'Récupère bien, on refait la même.' : nx ? 'La même chose à la prochaine.' : 'Le plus dur est derrière toi.'}`); }
+    if (this.back && s && t - this.backAt > 9) { const l = this.back, p = l.s / l.d * 1000; this.back = null; const nx = e.steps.slice(e.i).find(x => x.q), R = e.log.filter(x => x.q && x.lo && !x.skip && x.d > 100).slice(-3).map(x => x.s / x.d); if (nx && R.length == 3 && Math.max(...R) / Math.min(...R) < 1.025 && p >= l.lo * .985 && p <= l.hi * 1.015 && this.once('reg')) return this.say('Quelle régularité', 'Tes trois dernières sont presque identiques. Continue comme ça.'); return this.say(p < l.lo * .985 ? 'Un peu trop vite' : p > l.hi * 1.015 ? 'Un peu juste, pas grave' : 'Pile dans la cible', `${X.ms(p)} /km. ${p < l.lo * .985 && nx ? 'Garde de l’énergie pour les suivantes.' : p > l.hi * 1.015 && nx ? 'Récupère bien, on refait la même.' : nx ? 'La même chose à la prochaine.' : 'Le plus dur est derrière toi.'}`); }
     if (quiet < 22 || e.nav?.near(70)) return;
     if (t > 25 && calm && this.once('go')) return this.say('Pars doucement', run ? 'Laisse ton souffle se poser, le rythme viendra.' : 'Trouve ton souffle, sans forcer.');
     // avant la dernière répétition
@@ -32,6 +33,7 @@ X.Live = class {
     const g = this.slope(); if (g != null && t - this.hillAt > 400 && Math.abs(g) > .04) { this.hg = this.hs == Math.sign(g) ? this.hg + 1 : 1; this.hs = Math.sign(g); if (this.hg >= 6) { this.hillAt = t; this.hg = 0; const k = this.hk = (this.hk ?? -1) + 1; return g > 0 ? this.say('Ça monte', ['Petits pas, buste droit. Garde l’effort, oublie l’allure.', 'Regarde quelques mètres devant, pas le sommet. Pousse avec les bras.', 'Même souffle que sur le plat, quitte à ralentir beaucoup.'][k % 3]) : this.say('Voilà une descente', ['Penche-toi à peine, pas courts, laisse-toi porter sans freiner.', 'Récupère : souffle long, épaules basses.', 'Reste légère, les cuisses te diront merci demain.'][k % 3]); } } else if (g == null || Math.abs(g) < .03) this.hg = 0;
     // pouls qui grimpe à effort égal
     const cur = e.cur(); if (e.hr && cur && t > 600) { if (!this.base && t > 720) this.base = [e.hr, cur]; else if (this.base && !this.steep(g) && e.hr > this.base[0] * 1.09 && cur > this.base[1] * .97) { this.up = (this.up || 0) + 1; if (this.up > 45 && t - (this.driftAt || -999) > 900) { this.up = 0; this.driftAt = t; return this.say('Ton cœur monte', `${e.hr} pulsations pour la même allure. Ralentis un peu, bois si tu peux.`); } } else this.up = 0; }
+    if (run && o.long > 4 && e.d / 1000 > o.long && this.once('long')) return this.say('Ta plus longue sortie du mois', 'Tu viens de la dépasser. Reste tranquille jusqu’au bout.');
     if (t - this.last < gap) return;
     // l'allure s'effrite
     if (run && t > 900 && !this.steep(g)) { const a = this.paceOf(120, 600), b = this.paceOf(t - 240, t); if (a && b && b > a * 1.08 && t - (this.fadeAt || -999) > 1200) { this.fadeAt = t; return this.say('Tu ralentis un peu', 'C’est normal. Raccourcis la foulée, redresse-toi, repars tranquillement.'); } }
@@ -40,7 +42,7 @@ X.Live = class {
     if (T && T - t < 330 && T - t > 60 && T > 900 && this.once('fin')) return this.say(`Encore ${X.hm(T - t)}`, 'Garde la même allure, finis en souriant.');
     if (run && this.cad > 100 && this.cad < 154 && t - (this.cadAt || -999) > 900 && t > 300 && !this.steep(g)) { this.cadAt = t; return this.say('Allège ta foulée', `Tu fais ${Math.round(this.cad)} pas par minute. Essaie des pas un peu plus courts et plus fréquents.`); }
     if (this.c++ % 3 == 2) { const l = CHEER[o.ton] || CHEER.doux; return this.say(l[(this.c + this.n) % l.length] + (o.nom && this.c % 2 ? ', ' + o.nom : ''), `${X.nf(e.d / 1000)} km en ${X.ms(t)}.`, `${l[(this.c + this.n) % l.length]}. ${X.nf(e.d / 1000)} km en ${Math.round(t / 60)} min.`); }
-    const h = (run ? TECH : TECH.filter((_, i) => i != 4 && i != 5)); const q = h[this.n++ % h.length]; this.say(q[0], q[1]);
+    const h = (run ? TECH : TECH.filter(q => !q[2])); const q = h[this.n++ % h.length]; this.say(q[0], q[1]);
   }
   steep(g) { return g != null && Math.abs(g) > .025; }
   long() { return this.e.t > 1500 && (!this.span() || this.span() > 3000); }

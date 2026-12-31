@@ -26,7 +26,7 @@ X.demo = today => {
     const L = 33.2 + (13 - w) * .3, zn = X.zones(L), E = (zn.E[0] + zn.E[1]) / 2, k = w % 6, V = 20 + (13 - w) * .55, c = ['vma', 'seuil', 'fartlek', 'vma2', 'cotes', 'tempo'][k];
     const S = X.make(c, { V, km: V * .27, k: 0, g: 10 }, zn);
     if (w != 9) add(w * 7 + 7, 'b', S.name, c, E, { steps: S.steps, rpe: 7, km: 20 });
-    if (w == 2 || w == 10) add(w * 7 + 5, 'c', w == 2 ? '10 km des remparts' : '10 km de la rentrée', 'course', X.time(10000, L * .985) / 10, { km: 10.05, rpe: 9, fade: -.03 }); else if (w % 4 != 2) add(w * 7 + 5, w % 3 ? 'c' : 'd', w % 3 ? 'Longue des platières' : 'Longue du dimanche', 'longue', E * 1.03, { rpe: 5, fade: w > 6 ? .08 : -.03 });
+    if (w == 2 || w == 10) add(w * 7 + 5, 'c', w == 2 ? '10 km des remparts' : '10 km de la rentrée', 'course', X.time(10000, L * .985) / 10, { km: 10.05, rpe: 9, fade: -.03 }); else if (w % 4 != 2) add(w * 7 + 5, w % 3 ? 'c' : 'd', w % 3 ? 'Longue des platières' : 'Longue des étangs', 'longue', E * 1.03, { rpe: 5, fade: w > 6 ? .08 : -.03 });
     add(w * 7 + 3, w % 2 ? 'a' : 'b', names[w % 4], 'facile', E * (w ? 1.01 : .895), { rpe: w ? 3 : 5 });
     if (w % 5 == 2) add(w * 7 + 1, 'v', 'Virée à vélo', '', 150, { rpe: 4 });
   }
